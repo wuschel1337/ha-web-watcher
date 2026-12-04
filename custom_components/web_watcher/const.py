@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "web_watcher"
-VERSION = "2026.12.1"
+VERSION = "2026.12.2"
 
 EVENT_CHANGE = "web_watcher_change"
 
@@ -13,6 +13,7 @@ CONF_CATEGORY = "category"
 CONF_INTERVAL = "interval"
 CONF_PATTERN = "pattern"
 CONF_SOURCE = "source"
+CONF_PRERELEASE = "prerelease"
 
 SOURCE_GITHUB = "github"
 SOURCE_GITEA = "gitea"

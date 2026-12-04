@@ -19,6 +19,7 @@ from .const import (
     CONF_INTERVAL,
     CONF_NAME,
     CONF_PATTERN,
+    CONF_PRERELEASE,
     CONF_SOURCE,
     CONF_URL,
     DEFAULT_INTERVALS,
@@ -119,6 +120,7 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 entry.data[CONF_URL],
                 entry_option(entry, CONF_PATTERN),
                 self._fetch_state,
+                bool(entry_option(entry, CONF_PRERELEASE, False)),
             )
         except SourceError as err:
             # Kein Ausfall der Entität, kein Alarm – nur vermerken.
@@ -184,8 +186,8 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if item.get("in_stock") is not None:
                 stock[key] = bool(item["in_stock"])
 
-        if first_run:
-            # Grundstand: nichts melden, aber "letzte Änderung" sinnvoll belegen
+        if not stored.get("history"):
+            # Noch keine Meldung: "letzte Änderung" = Datum des neuesten Eintrags
             dates = [i["date"] for i in items if i.get("date")]
             parsed = [d for d in (dt_util.parse_datetime(x) for x in dates) if d]
             if parsed:
