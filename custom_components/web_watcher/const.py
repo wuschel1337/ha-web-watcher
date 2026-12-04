@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "web_watcher"
-VERSION = "2026.12.2"
+VERSION = "2026.12.3"
 
 EVENT_CHANGE = "web_watcher_change"
 

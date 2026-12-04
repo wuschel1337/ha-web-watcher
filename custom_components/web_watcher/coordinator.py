@@ -28,6 +28,8 @@ from .const import (
     MAX_HISTORY,
     MAX_SEEN,
     MIN_INTERVAL,
+    SOURCE_GITEA,
+    SOURCE_GITHUB,
     SOURCE_PAGE,
 )
 from .sources import FetchState, SourceError, fetch_items
@@ -102,6 +104,8 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "last_change": stored.get("last_change"),
             "history": stored.get("history", []),
             "latest": stored.get("latest", []),
+            "last_batch": stored.get("last_batch", []),
+            "last_batch_count": stored.get("last_batch_count", 0),
             "item_count": stored.get("item_count", 0),
             "last_check": stored.get("last_check"),
             "last_success": stored.get("last_success"),
@@ -134,12 +138,22 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.info("%s: Abruf klappt wieder", entry.title)
             self._error_logged = False
 
+        previous = (self._stored.get("latest") or [{}])[0]
         changes = self._compare(items)
+        if changes and entry.data[CONF_SOURCE] in (SOURCE_GITHUB, SOURCE_GITEA):
+            # "von -> auf": vorheriger neuester Eintrag
+            old_short = previous.get("short") or previous.get("title")
+            if old_short and old_short != changes[0].get("short"):
+                changes[0]["prev"] = old_short
         self._stored["last_success"] = now
         self._stored["item_count"] = len(items)
         self._stored["latest"] = [_slim(i) for i in items[:5]]
         if changes:
             self._stored["last_change"] = now
+            self._stored["last_batch"] = [
+                {**_slim(c), "type": c["type"]} for c in changes[:10]
+            ]
+            self._stored["last_batch_count"] = len(changes)
             history = [
                 {**_slim(c), "type": c["type"], "time": now} for c in changes
             ] + self._stored.get("history", [])
@@ -200,8 +214,12 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
 
 def _slim(item: dict[str, Any]) -> dict[str, Any]:
-    return {
+    slim = {
         "title": item.get("title", ""),
+        "short": item.get("short") or item.get("title", ""),
         "url": item.get("url", ""),
         "info": item.get("info", ""),
     }
+    if item.get("prev"):
+        slim["prev"] = item["prev"]
+    return slim

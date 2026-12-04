@@ -66,13 +66,31 @@ def _clean(text: str | None) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _de_date(value: str | None, with_time: bool = False) -> str:
+def _first_part(text: str) -> str:
+    """Nur den Hauptnamen: alles vor dem ersten ' – ' bzw. ' - '."""
+    return re.split(r"\s+[–-]\s+", text, maxsplit=1)[0].strip()
+
+
+ROLLING_TAGS = {"latest", "nightly", "continuous", "rolling"}
+
+
+def _release_short(title: str, tag: str, published: str | None) -> str:
+    if tag and tag.lower() not in ROLLING_TAGS and re.search(r"\d", tag):
+        return tag
+    if title.strip().lower() in ROLLING_TAGS or not title:
+        return f"Stand {_de_date(published, short=True)}"
+    return title
+
+
+def _de_date(value: str | None, with_time: bool = False, short: bool = False) -> str:
     if not value:
         return ""
     try:
         dt = datetime.fromisoformat(value.replace("Z", "+00:00").replace(" ", "T"))
     except ValueError:
         return value
+    if short:
+        return dt.strftime("%d.%m.%y")
     return dt.strftime("%d.%m.%Y %H:%M" if with_time else "%d.%m.%Y")
 
 
@@ -151,6 +169,7 @@ async def fetch_github(
                 # Release-ID + Datum: erkennt auch "rolling" Releases (Tag "latest")
                 "key": f"r{rel['id']}@{published}",
                 "title": title,
+                "short": _release_short(title, tag, published),
                 "url": rel.get("html_url") or f"https://github.com/{owner}/{repo}/releases",
                 "info": info,
                 "date": published,
@@ -163,6 +182,7 @@ async def fetch_github(
             {
                 "key": f"t{t['name']}@{t.get('commit', {}).get('sha', '')}",
                 "title": t["name"],
+                "short": t["name"],
                 "url": f"https://github.com/{owner}/{repo}/releases/tag/{t['name']}",
                 "info": "Tag",
                 "date": None,
@@ -202,6 +222,7 @@ async def fetch_gitea(
             {
                 "key": f"r{rel['id']}@{published}",
                 "title": title,
+                "short": _release_short(title, tag, published),
                 "url": rel.get("html_url") or url,
                 "info": info,
                 "date": published,
@@ -237,6 +258,15 @@ def _woo_price(prices: dict[str, Any] | None) -> str:
     return f"{text} {prices.get('currency_symbol') or '€'}"
 
 
+def _woo_short(name: str) -> str:
+    """'2027-01-09 Whisky & Wild – Dinner' -> '09.01.27 – Whisky & Wild – Dinner',
+    sonst nur der Hauptname ohne Zusätze."""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})\s+(.*)$", name)
+    if m:
+        return f"{m[3]}.{m[2]}.{m[1][2:]} – {m[4]}"
+    return _first_part(name)
+
+
 async def fetch_woo(session: aiohttp.ClientSession, url: str) -> list[dict[str, Any]]:
     async with session.get(_woo_api(url), headers=HEADERS_JSON, timeout=TIMEOUT) as resp:
         if resp.status != 200:
@@ -248,6 +278,7 @@ async def fetch_woo(session: aiohttp.ClientSession, url: str) -> list[dict[str, 
         {
             "key": f"p{prod['id']}",
             "title": _clean(prod.get("name")),
+            "short": _woo_short(_clean(prod.get("name"))),
             "url": prod.get("permalink") or url,
             "info": _woo_price(prod.get("prices")),
             "in_stock": bool(prod.get("is_in_stock")),
@@ -272,14 +303,17 @@ async def fetch_events(session: aiohttp.ClientSession, url: str) -> list[dict[st
         raise SourceError("Veranstaltungs-API liefert keine Termine")
     items = []
     for ev in events:
-        info = _de_date(ev.get("start_date"), with_time=True)
+        start = ev.get("start_date")
+        title = _clean(ev.get("title"))
+        info = _de_date(start, with_time=True)[-5:] + " Uhr" if start and not ev.get("all_day") else ""
         cost = _clean(ev.get("cost"))
         if cost:
-            info = f"{info} · {cost}"
+            info = f"{info} · {cost}" if info else cost
         items.append(
             {
                 "key": f"e{ev['id']}",
-                "title": _clean(ev.get("title")),
+                "title": title,
+                "short": f"{_de_date(start, short=True)} – {_first_part(title)}" if start else _first_part(title),
                 "url": ev.get("url") or url,
                 "info": info,
                 "date": None,

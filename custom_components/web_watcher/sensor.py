@@ -30,7 +30,7 @@ class WebWatcherSensor(CoordinatorEntity[WebWatcherCoordinator], SensorEntity):
     _attr_has_entity_name = True
     _attr_name = None
     # Listen nicht in die Datenbank schreiben
-    _unrecorded_attributes = frozenset({"neueste", "verlauf"})
+    _unrecorded_attributes = frozenset({"neueste", "verlauf", "letzte_aenderung"})
 
     def __init__(self, coordinator: WebWatcherCoordinator, entry: WebWatcherConfigEntry) -> None:
         super().__init__(coordinator)
@@ -72,6 +72,8 @@ class WebWatcherSensor(CoordinatorEntity[WebWatcherCoordinator], SensorEntity):
             "url": d.get("url"),
             "quelle": SOURCE_LABELS.get(d.get("source", ""), d.get("source")),
             "zuletzt_neu": last,
+            "letzte_aenderung": d.get("last_batch", []),
+            "letzte_aenderung_anzahl": d.get("last_batch_count", 0),
             "neueste": d.get("latest", []),
             "verlauf": d.get("history", []),
             "eintraege": d.get("item_count", 0),
