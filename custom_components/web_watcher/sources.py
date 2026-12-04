@@ -237,7 +237,7 @@ async def fetch_gitea(
 def _woo_api(url: str) -> str:
     p = urlparse(url)
     query = parse_qs(p.query)
-    api = f"{p.scheme}://{p.netloc}/wp-json/wc/store/v1/products?per_page=40&orderby=date&order=desc"
+    api = f"{p.scheme}://{p.netloc}/wp-json/wc/store/v1/products?per_page=100&orderby=date&order=desc"
     if query.get("s"):
         return f"{api}&search={quote(query['s'][0])}"
     parts = [s for s in p.path.split("/") if s]

@@ -1,7 +1,9 @@
 # Changelog
 
-## 2026.12.5
+## 2026.12.6
 - Shops: bis zu 100 Artikel je Abruf (vorher 40) – große Kategorien werden vollständig erfasst.
+
+## 2026.12.5
 - Bis zu 50 Einträge je Änderung in Meldung und Attribut `letzte_aenderung` (vorher 10).
 - Attribut `neueste` mit den 10 neuesten Einträgen (vorher 5).
 
