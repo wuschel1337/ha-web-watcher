@@ -25,6 +25,7 @@ from .const import (
     DEFAULT_INTERVALS,
     DOMAIN,
     EVENT_CHANGE,
+    MAX_BATCH,
     MAX_HISTORY,
     MAX_SEEN,
     MIN_INTERVAL,
@@ -147,11 +148,11 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 changes[0]["prev"] = old_short
         self._stored["last_success"] = now
         self._stored["item_count"] = len(items)
-        self._stored["latest"] = [_slim(i) for i in items[:5]]
+        self._stored["latest"] = [_slim(i) for i in items[:10]]
         if changes:
             self._stored["last_change"] = now
             self._stored["last_batch"] = [
-                {**_slim(c), "type": c["type"]} for c in changes[:10]
+                {**_slim(c), "type": c["type"]} for c in changes[:MAX_BATCH]
             ]
             self._stored["last_batch_count"] = len(changes)
             history = [
@@ -168,7 +169,7 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "entry_id": entry.entry_id,
                     "count": len(changes),
                     "changes": [
-                        {**_slim(c), "type": c["type"]} for c in changes[:10]
+                        {**_slim(c), "type": c["type"]} for c in changes[:MAX_BATCH]
                     ],
                 },
             )

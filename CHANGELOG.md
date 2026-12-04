@@ -1,9 +1,12 @@
 # Changelog
 
-## 2026.12.4
+## 2026.12.5
 - Shops: bis zu 100 Artikel je Abruf (vorher 40) – große Kategorien werden vollständig erfasst.
 - Bis zu 50 Einträge je Änderung in Meldung und Attribut `letzte_aenderung` (vorher 10).
-- Attribut `neueste` mit den 10 neuesten Einträgen, neues Attribut `sortierung` (Zeitstempel der letzten Änderung) zum Sortieren in Karten.
+- Attribut `neueste` mit den 10 neuesten Einträgen (vorher 5).
+
+## 2026.12.4
+- Neues Attribut `sortierung` (Zeitstempel der letzten Änderung) zum Sortieren in Karten.
 
 ## 2026.12.3
 - Kurznamen je Eintrag (`short`): Shop-Artikel ohne Zusätze, Seminare und Termine als „TT.MM.JJ – Name“, Releases als Versionsnummer.
