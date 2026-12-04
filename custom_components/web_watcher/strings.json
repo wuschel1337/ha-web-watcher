@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Watch a web page",
+        "description": "Paste a URL – the type (GitHub, Gitea, WooCommerce shop, events calendar, web page) is detected automatically.",
+        "data": {
+          "name": "Name",
+          "url": "URL",
+          "category": "Category",
+          "interval": "Check interval (0 = automatic)",
+          "pattern": "Link pattern (plain web pages only, regex)"
+        },
+        "data_description": {
+          "interval": "Automatic: shops 5 min, releases/events 60 min, web pages 30 min.",
+          "pattern": "Leave empty for releases, shops and events. For plain pages e.g. /p/ – each new matching link counts as a new entry; otherwise the page text is compared."
+        }
+      }
+    },
+    "error": {
+      "fetch_failed": "Fetch failed: {error}",
+      "bad_pattern": "Invalid pattern (regex)"
+    },
+    "abort": {
+      "already_configured": "This URL is already watched."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Edit watch",
+        "data": {
+          "name": "Name",
+          "category": "Category",
+          "interval": "Check interval (0 = automatic)",
+          "pattern": "Link pattern (regex)"
+        }
+      }
+    },
+    "error": {
+      "bad_pattern": "Invalid pattern (regex)"
+    }
+  }
+}

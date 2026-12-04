@@ -1,0 +1,156 @@
+"""Einrichtung über die Oberfläche: Name, URL, Kategorie – Rest wird erkannt."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
+
+from .const import (
+    CATEGORIES,
+    CONF_CATEGORY,
+    CONF_INTERVAL,
+    CONF_NAME,
+    CONF_PATTERN,
+    CONF_SOURCE,
+    CONF_URL,
+    DOMAIN,
+)
+from .coordinator import entry_option
+from .sources import FetchState, SourceError, detect_source, fetch_items
+
+CATEGORY_SELECTOR = SelectSelector(
+    SelectSelectorConfig(options=list(CATEGORIES), mode=SelectSelectorMode.DROPDOWN)
+)
+INTERVAL_SELECTOR = NumberSelector(
+    NumberSelectorConfig(min=0, max=1440, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX)
+)
+
+
+def _schema(defaults: dict[str, Any], with_url: bool) -> vol.Schema:
+    fields: dict[Any, Any] = {
+        vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "")): str,
+    }
+    if with_url:
+        fields[vol.Required(CONF_URL, default=defaults.get(CONF_URL, ""))] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.URL)
+        )
+    fields[vol.Required(CONF_CATEGORY, default=defaults.get(CONF_CATEGORY, "Sonstiges"))] = (
+        CATEGORY_SELECTOR
+    )
+    fields[vol.Optional(CONF_INTERVAL, default=defaults.get(CONF_INTERVAL, 0))] = INTERVAL_SELECTOR
+    fields[
+        vol.Optional(CONF_PATTERN, description={"suggested_value": defaults.get(CONF_PATTERN)})
+    ] = str
+    return vol.Schema(fields)
+
+
+async def _validate(hass, url: str, pattern: str | None) -> tuple[str, int]:
+    if pattern:
+        try:
+            re.compile(pattern)
+        except re.error as err:
+            raise ValueError("bad_pattern") from err
+    source = detect_source(url, pattern)
+    items = await fetch_items(async_get_clientsession(hass), source, url, pattern, FetchState())
+    return source, len(items)
+
+
+class WebWatcherConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        placeholders = {"error": ""}
+        if user_input is not None:
+            url = user_input[CONF_URL].strip()
+            pattern = (user_input.get(CONF_PATTERN) or "").strip() or None
+            if not url.startswith(("http://", "https://")):
+                url = "https://" + url
+            await self.async_set_unique_id(url.rstrip("/").lower())
+            self._abort_if_unique_id_configured()
+            try:
+                source, _count = await _validate(self.hass, url, pattern)
+            except ValueError:
+                errors[CONF_PATTERN] = "bad_pattern"
+            except SourceError as err:
+                errors["base"] = "fetch_failed"
+                placeholders["error"] = str(err)
+            else:
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME].strip(),
+                    data={
+                        CONF_NAME: user_input[CONF_NAME].strip(),
+                        CONF_URL: url,
+                        CONF_CATEGORY: user_input[CONF_CATEGORY],
+                        CONF_INTERVAL: int(user_input.get(CONF_INTERVAL) or 0),
+                        CONF_PATTERN: pattern,
+                        CONF_SOURCE: source,
+                    },
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=_schema(user_input or {}, with_url=True),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return WebWatcherOptionsFlow()
+
+
+class WebWatcherOptionsFlow(OptionsFlow):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            pattern = (user_input.get(CONF_PATTERN) or "").strip() or None
+            if pattern:
+                try:
+                    re.compile(pattern)
+                except re.error:
+                    errors[CONF_PATTERN] = "bad_pattern"
+            if not errors:
+                name = user_input[CONF_NAME].strip()
+                if name and name != entry.title:
+                    self.hass.config_entries.async_update_entry(entry, title=name)
+                return self.async_create_entry(
+                    data={
+                        CONF_NAME: name,
+                        CONF_CATEGORY: user_input[CONF_CATEGORY],
+                        CONF_INTERVAL: int(user_input.get(CONF_INTERVAL) or 0),
+                        CONF_PATTERN: pattern,
+                    }
+                )
+        defaults = {
+            CONF_NAME: entry_option(entry, CONF_NAME, entry.title),
+            CONF_CATEGORY: entry_option(entry, CONF_CATEGORY, "Sonstiges"),
+            CONF_INTERVAL: entry_option(entry, CONF_INTERVAL, 0),
+            CONF_PATTERN: entry_option(entry, CONF_PATTERN),
+        }
+        return self.async_show_form(
+            step_id="init", data_schema=_schema(defaults, with_url=False), errors=errors
+        )

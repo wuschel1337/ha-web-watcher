@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Webseite überwachen",
+        "description": "URL einfügen – der Typ (GitHub, Gitea, WooCommerce-Shop, Veranstaltungskalender, Webseite) wird automatisch erkannt.",
+        "data": {
+          "name": "Name",
+          "url": "URL",
+          "category": "Kategorie",
+          "interval": "Prüfintervall (0 = automatisch)",
+          "pattern": "Link-Muster (nur für normale Webseiten, Regex)"
+        },
+        "data_description": {
+          "interval": "Automatisch: Shops 5 min, Releases/Termine 60 min, Webseiten 30 min.",
+          "pattern": "Leer lassen für Releases, Shops und Termine. Bei normalen Webseiten z. B. /p/ – dann zählt jeder neue passende Link als neuer Eintrag, sonst wird der ganze Seitentext verglichen."
+        }
+      }
+    },
+    "error": {
+      "fetch_failed": "Abruf fehlgeschlagen: {error}",
+      "bad_pattern": "Ungültiges Muster (Regex)"
+    },
+    "abort": {
+      "already_configured": "Diese URL wird schon überwacht."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Watch bearbeiten",
+        "data": {
+          "name": "Name",
+          "category": "Kategorie",
+          "interval": "Prüfintervall (0 = automatisch)",
+          "pattern": "Link-Muster (Regex)"
+        }
+      }
+    },
+    "error": {
+      "bad_pattern": "Ungültiges Muster (Regex)"
+    }
+  }
+}
