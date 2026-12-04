@@ -9,7 +9,8 @@
           "url": "URL",
           "category": "Category",
           "interval": "Check interval (0 = automatic)",
-          "pattern": "Link pattern (plain web pages only, regex)"
+          "pattern": "Link pattern (plain web pages only, regex)",
+          "prerelease": "Report pre-releases (beta/nightly)"
         },
         "data_description": {
           "interval": "Automatic: shops 5 min, releases/events 60 min, web pages 30 min.",
@@ -33,7 +34,8 @@
           "name": "Name",
           "category": "Category",
           "interval": "Check interval (0 = automatic)",
-          "pattern": "Link pattern (regex)"
+          "pattern": "Link pattern (regex)",
+          "prerelease": "Report pre-releases (beta/nightly)"
         }
       }
     },

@@ -9,7 +9,8 @@
           "url": "URL",
           "category": "Kategorie",
           "interval": "Prüfintervall (0 = automatisch)",
-          "pattern": "Link-Muster (nur für normale Webseiten, Regex)"
+          "pattern": "Link-Muster (nur für normale Webseiten, Regex)",
+          "prerelease": "Vorabversionen melden (Beta/Nightly)"
         },
         "data_description": {
           "interval": "Automatisch: Shops 5 min, Releases/Termine 60 min, Webseiten 30 min.",
@@ -33,7 +34,8 @@
           "name": "Name",
           "category": "Kategorie",
           "interval": "Prüfintervall (0 = automatisch)",
-          "pattern": "Link-Muster (Regex)"
+          "pattern": "Link-Muster (Regex)",
+          "prerelease": "Vorabversionen melden (Beta/Nightly)"
         }
       }
     },
