@@ -9,5 +9,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/wuschel1337/ha-web-watcher/issues",
   "requirements": [],
-  "version": "2026.12.7"
+  "version": "2026.12.8"
 }

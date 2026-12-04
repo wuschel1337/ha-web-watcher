@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "web_watcher"
-VERSION = "2026.12.7"
+VERSION = "2026.12.8"
 
 EVENT_CHANGE = "web_watcher_change"
 
@@ -42,15 +42,8 @@ DEFAULT_INTERVALS = {
 }
 MIN_INTERVAL = 2
 
-CATEGORIES = {
-    "Whisky": "mdi:glass-tulip",
-    "PS2": "mdi:sony-playstation",
-    "Switch": "mdi:nintendo-switch",
-    "3D-Druck": "mdi:printer-3d-nozzle",
-    "SmartHome": "mdi:home-automation",
-    "Shopping": "mdi:shopping",
-    "Sonstiges": "mdi:web",
-}
+DEFAULT_CATEGORY = "Sonstiges"
+DEFAULT_ICON = "mdi:web"
 
 # Gemerkte Einträge pro Watch (älteste fallen raus)
 MAX_SEEN = 3000

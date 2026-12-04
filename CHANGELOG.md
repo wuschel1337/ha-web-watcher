@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.8
+- Kategorie ist jetzt ein freies Feld. Vorgeschlagen werden nur Kategorien, die in der eigenen Installation schon vergeben sind; es gibt keine fest eingebaute Liste mehr.
+- Das Symbol eines Sensors ist standardmäßig `mdi:web` und lässt sich wie gewohnt in den Entitätseinstellungen von Home Assistant ändern.
+
 ## 2026.12.7
 - Fehlerbehebung: Ändert sich der Abrufumfang (z. B. 40 → 100 Shop-Artikel), wird der Stand neu angelegt statt die zusätzlich gefundenen Einträge als „neu“ zu melden. Falsche Einträge aus 2026.12.6 werden dabei verworfen.
 - Fehlerbehebung: Änderungen, die beim Hochfahren erkannt werden, werden erst gemeldet, wenn Home Assistant vollständig läuft (vorher konnten Automationen sie verpassen).
@@ -16,9 +20,9 @@
 - Neues Attribut `sortierung` (Zeitstempel der letzten Änderung) zum Sortieren in Karten.
 
 ## 2026.12.3
-- Kurznamen je Eintrag (`short`): Shop-Artikel ohne Zusätze, Seminare und Termine als „TT.MM.JJ – Name“, Releases als Versionsnummer.
+- Kurznamen je Eintrag (`short`): Shop-Artikel ohne Zusätze, datierte Artikel und Termine als „TT.MM.JJ – Name“, Releases als Versionsnummer.
 - Releases melden „von → auf“ (`prev`).
-- Neues Attribut `letzte_aenderung` mit allen Einträgen der letzten Änderung (z. B. 5 neue Flaschen auf einmal).
+- Neues Attribut `letzte_aenderung` mit allen Einträgen der letzten Änderung.
 - Termine: Uhrzeit und Preis als Zusatz statt des vollen Datums.
 
 ## 2026.12.2

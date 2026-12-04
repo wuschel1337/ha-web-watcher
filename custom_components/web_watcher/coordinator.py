@@ -15,7 +15,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CATEGORIES,
+    DEFAULT_CATEGORY,
+    DEFAULT_ICON,
     CONF_CATEGORY,
     CONF_INTERVAL,
     CONF_NAME,
@@ -90,12 +91,12 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def _base(self) -> dict[str, Any]:
         entry = self.config_entry
-        category = entry_option(entry, CONF_CATEGORY, "Sonstiges")
+        category = entry_option(entry, CONF_CATEGORY, DEFAULT_CATEGORY)
         return {
             "name": entry_option(entry, CONF_NAME, entry.title),
             "url": entry.data[CONF_URL],
             "category": category,
-            "icon": CATEGORIES.get(category, "mdi:web"),
+            "icon": DEFAULT_ICON,
             "source": entry.data[CONF_SOURCE],
         }
 

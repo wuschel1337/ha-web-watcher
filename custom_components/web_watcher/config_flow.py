@@ -29,7 +29,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
-    CATEGORIES,
+    DEFAULT_CATEGORY,
     CONF_CATEGORY,
     CONF_INTERVAL,
     CONF_NAME,
@@ -42,15 +42,35 @@ from .const import (
 from .coordinator import entry_option
 from .sources import FetchState, SourceError, detect_source, fetch_items
 
-CATEGORY_SELECTOR = SelectSelector(
-    SelectSelectorConfig(options=list(CATEGORIES), mode=SelectSelectorMode.DROPDOWN)
-)
+
+def _category_selector(categories: list[str]) -> SelectSelector:
+    """Freie Eingabe; Vorschläge sind nur die bereits vergebenen Kategorien."""
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=categories,
+            custom_value=True,
+            sort=True,
+            mode=SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
 INTERVAL_SELECTOR = NumberSelector(
     NumberSelectorConfig(min=0, max=1440, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX)
 )
 
 
-def _schema(defaults: dict[str, Any], with_url: bool) -> vol.Schema:
+def _used_categories(hass) -> list[str]:
+    """Kategorien, die in dieser Installation schon vergeben sind."""
+    used = {
+        str(entry_option(e, CONF_CATEGORY, "")).strip()
+        for e in hass.config_entries.async_entries(DOMAIN)
+    }
+    used.add(DEFAULT_CATEGORY)
+    return sorted(c for c in used if c)
+
+
+def _schema(defaults: dict[str, Any], with_url: bool, categories: list[str]) -> vol.Schema:
     fields: dict[Any, Any] = {
         vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "")): str,
     }
@@ -58,9 +78,9 @@ def _schema(defaults: dict[str, Any], with_url: bool) -> vol.Schema:
         fields[vol.Required(CONF_URL, default=defaults.get(CONF_URL, ""))] = TextSelector(
             TextSelectorConfig(type=TextSelectorType.URL)
         )
-    fields[vol.Required(CONF_CATEGORY, default=defaults.get(CONF_CATEGORY, "Sonstiges"))] = (
-        CATEGORY_SELECTOR
-    )
+    fields[
+        vol.Required(CONF_CATEGORY, default=defaults.get(CONF_CATEGORY, DEFAULT_CATEGORY))
+    ] = _category_selector(categories)
     fields[vol.Optional(CONF_INTERVAL, default=defaults.get(CONF_INTERVAL, 0))] = INTERVAL_SELECTOR
     fields[
         vol.Optional(CONF_PATTERN, description={"suggested_value": defaults.get(CONF_PATTERN)})
@@ -123,7 +143,7 @@ class WebWatcherConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
         return self.async_show_form(
             step_id="user",
-            data_schema=_schema(user_input or {}, with_url=True),
+            data_schema=_schema(user_input or {}, with_url=True, categories=_used_categories(self.hass)),
             errors=errors,
             description_placeholders=placeholders,
         )
@@ -160,11 +180,13 @@ class WebWatcherOptionsFlow(OptionsFlow):
                 )
         defaults = {
             CONF_NAME: entry_option(entry, CONF_NAME, entry.title),
-            CONF_CATEGORY: entry_option(entry, CONF_CATEGORY, "Sonstiges"),
+            CONF_CATEGORY: entry_option(entry, CONF_CATEGORY, DEFAULT_CATEGORY),
             CONF_INTERVAL: entry_option(entry, CONF_INTERVAL, 0),
             CONF_PATTERN: entry_option(entry, CONF_PATTERN),
             CONF_PRERELEASE: entry_option(entry, CONF_PRERELEASE, False),
         }
         return self.async_show_form(
-            step_id="init", data_schema=_schema(defaults, with_url=False), errors=errors
+            step_id="init",
+            data_schema=_schema(defaults, with_url=False, categories=_used_categories(self.hass)),
+            errors=errors,
         )
