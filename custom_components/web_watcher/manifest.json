@@ -1,0 +1,13 @@
+{
+  "domain": "web_watcher",
+  "name": "Web-Watcher",
+  "codeowners": ["@wuschel1337"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/wuschel1337/ha-web-watcher",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/wuschel1337/ha-web-watcher/issues",
+  "requirements": [],
+  "version": "2026.12.1"
+}

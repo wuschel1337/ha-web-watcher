@@ -1,0 +1,205 @@
+"""Abruf, Vergleich mit dem gespeicherten Stand und Meldung von Änderungen."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CATEGORIES,
+    CONF_CATEGORY,
+    CONF_INTERVAL,
+    CONF_NAME,
+    CONF_PATTERN,
+    CONF_SOURCE,
+    CONF_URL,
+    DEFAULT_INTERVALS,
+    DOMAIN,
+    EVENT_CHANGE,
+    MAX_HISTORY,
+    MAX_SEEN,
+    MIN_INTERVAL,
+    SOURCE_PAGE,
+)
+from .sources import FetchState, SourceError, fetch_items
+
+_LOGGER = logging.getLogger(__name__)
+STORAGE_VERSION = 1
+
+
+def entry_option(entry: ConfigEntry, key: str, default: Any = None) -> Any:
+    """Optionen haben Vorrang vor den Daten der Ersteinrichtung."""
+    if key in entry.options:
+        return entry.options[key]
+    return entry.data.get(key, default)
+
+
+def interval_minutes(entry: ConfigEntry) -> int:
+    value = int(entry_option(entry, CONF_INTERVAL, 0) or 0)
+    if value <= 0:
+        value = DEFAULT_INTERVALS.get(entry.data[CONF_SOURCE], 30)
+    return max(value, MIN_INTERVAL)
+
+
+class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Ein Coordinator je überwachter Seite."""
+
+    config_entry: ConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title}",
+            update_interval=timedelta(minutes=interval_minutes(entry)),
+        )
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+        )
+        self._fetch_state = FetchState()
+        self._stored: dict[str, Any] = {}
+        self._error_logged = False
+
+    # ------------------------------------------------------------ Speicher
+
+    async def async_load(self) -> None:
+        self._stored = await self._store.async_load() or {}
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: self._stored, 5)
+
+    async def async_remove_store(self) -> None:
+        await self._store.async_remove()
+
+    # ------------------------------------------------------------ Abruf
+
+    @property
+    def _base(self) -> dict[str, Any]:
+        entry = self.config_entry
+        category = entry_option(entry, CONF_CATEGORY, "Sonstiges")
+        return {
+            "name": entry_option(entry, CONF_NAME, entry.title),
+            "url": entry.data[CONF_URL],
+            "category": category,
+            "icon": CATEGORIES.get(category, "mdi:web"),
+            "source": entry.data[CONF_SOURCE],
+        }
+
+    def _snapshot(self, error: str | None = None) -> dict[str, Any]:
+        stored = self._stored
+        return {
+            **self._base,
+            "last_change": stored.get("last_change"),
+            "history": stored.get("history", []),
+            "latest": stored.get("latest", []),
+            "item_count": stored.get("item_count", 0),
+            "last_check": stored.get("last_check"),
+            "last_success": stored.get("last_success"),
+            "error": error,
+        }
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        entry = self.config_entry
+        session = async_get_clientsession(self.hass)
+        now = dt_util.utcnow().isoformat()
+        self._stored["last_check"] = now
+        try:
+            items = await fetch_items(
+                session,
+                entry.data[CONF_SOURCE],
+                entry.data[CONF_URL],
+                entry_option(entry, CONF_PATTERN),
+                self._fetch_state,
+            )
+        except SourceError as err:
+            # Kein Ausfall der Entität, kein Alarm – nur vermerken.
+            if not self._error_logged:
+                _LOGGER.warning("%s: %s", entry.title, err)
+                self._error_logged = True
+            self._save()
+            return self._snapshot(str(err))
+
+        if self._error_logged:
+            _LOGGER.info("%s: Abruf klappt wieder", entry.title)
+            self._error_logged = False
+
+        changes = self._compare(items)
+        self._stored["last_success"] = now
+        self._stored["item_count"] = len(items)
+        self._stored["latest"] = [_slim(i) for i in items[:5]]
+        if changes:
+            self._stored["last_change"] = now
+            history = [
+                {**_slim(c), "type": c["type"], "time": now} for c in changes
+            ] + self._stored.get("history", [])
+            self._stored["history"] = history[:MAX_HISTORY]
+        self._save()
+
+        if changes:
+            self.hass.bus.async_fire(
+                EVENT_CHANGE,
+                {
+                    **self._base,
+                    "entry_id": entry.entry_id,
+                    "count": len(changes),
+                    "changes": [
+                        {**_slim(c), "type": c["type"]} for c in changes[:10]
+                    ],
+                },
+            )
+        return self._snapshot()
+
+    def _compare(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Neue Einträge und 'wieder verfügbar' ermitteln."""
+        stored = self._stored
+        first_run = "seen" not in stored
+        seen: list[str] = stored.get("seen", [])
+        seen_set = set(seen)
+        stock: dict[str, bool] = stored.get("stock", {})
+        changes: list[dict[str, Any]] = []
+
+        for item in items:
+            key = item["key"]
+            if key not in seen_set:
+                seen.append(key)
+                seen_set.add(key)
+                if not first_run:
+                    is_page = item.get("page_hash") or self._base["source"] == SOURCE_PAGE
+                    changes.append({**item, "type": "geändert" if is_page else "neu"})
+            elif (
+                not first_run
+                and item.get("in_stock") is True
+                and stock.get(key) is False
+            ):
+                changes.append({**item, "type": "wieder verfügbar"})
+            if item.get("in_stock") is not None:
+                stock[key] = bool(item["in_stock"])
+
+        if first_run:
+            # Grundstand: nichts melden, aber "letzte Änderung" sinnvoll belegen
+            dates = [i["date"] for i in items if i.get("date")]
+            parsed = [d for d in (dt_util.parse_datetime(x) for x in dates) if d]
+            if parsed:
+                stored["last_change"] = dt_util.as_utc(max(parsed)).isoformat()
+
+        stored["seen"] = seen[-MAX_SEEN:]
+        current = {i["key"] for i in items}
+        stored["stock"] = {k: v for k, v in stock.items() if k in current}
+        return changes
+
+
+def _slim(item: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "title": item.get("title", ""),
+        "url": item.get("url", ""),
+        "info": item.get("info", ""),
+    }
