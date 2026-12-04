@@ -31,7 +31,7 @@ Pro Seite werden abgefragt:
 
 - **Name** – Anzeigename, z. B. für Karten und Benachrichtigungen
 - **URL** – die Adresse der Seite
-- **Kategorie** – zum Gruppieren (Whisky, PS2, Switch, 3D-Druck, SmartHome, Shopping, Sonstiges)
+- **Kategorie** – freier Text zum Gruppieren; bereits vergebene Kategorien werden zur Auswahl angeboten
 - **Prüfintervall** – in Minuten; `0` wählt einen passenden Wert (Shops 5, Releases und Termine 60, sonstige Seiten 30)
 - **Link-Muster** – nur für normale Webseiten
 - **Vorabversionen melden** – für Releases; standardmäßig aus, damit Beta- und Nightly-Builds keine Meldung auslösen
