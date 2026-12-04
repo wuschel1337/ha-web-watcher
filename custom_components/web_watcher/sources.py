@@ -281,8 +281,8 @@ WOO_STATUS = (
 
 
 def _woo_short(name: str) -> tuple[str, str]:
-    """'2027-01-09 Whisky & Wild – Dinner – leider bereits ausgebucht !'
-    -> ('09.01.27 – Whisky & Wild – Dinner', 'ausgebucht');
+    """'<JJJJ-MM-TT> <Titel> – leider bereits ausgebucht !'
+    -> ('<TT.MM.JJ> – <Titel>', 'ausgebucht');
     sonst nur der Hauptname ohne Zusätze."""
     status = ""
     for regex, label in WOO_STATUS:
