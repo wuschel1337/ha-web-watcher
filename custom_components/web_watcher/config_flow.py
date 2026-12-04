@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -33,6 +34,7 @@ from .const import (
     CONF_INTERVAL,
     CONF_NAME,
     CONF_PATTERN,
+    CONF_PRERELEASE,
     CONF_SOURCE,
     CONF_URL,
     DOMAIN,
@@ -63,17 +65,24 @@ def _schema(defaults: dict[str, Any], with_url: bool) -> vol.Schema:
     fields[
         vol.Optional(CONF_PATTERN, description={"suggested_value": defaults.get(CONF_PATTERN)})
     ] = str
+    fields[vol.Optional(CONF_PRERELEASE, default=defaults.get(CONF_PRERELEASE, False))] = (
+        BooleanSelector()
+    )
     return vol.Schema(fields)
 
 
-async def _validate(hass, url: str, pattern: str | None) -> tuple[str, int]:
+async def _validate(
+    hass, url: str, pattern: str | None, prerelease: bool
+) -> tuple[str, int]:
     if pattern:
         try:
             re.compile(pattern)
         except re.error as err:
             raise ValueError("bad_pattern") from err
     source = detect_source(url, pattern)
-    items = await fetch_items(async_get_clientsession(hass), source, url, pattern, FetchState())
+    items = await fetch_items(
+        async_get_clientsession(hass), source, url, pattern, FetchState(), prerelease
+    )
     return source, len(items)
 
 
@@ -91,7 +100,9 @@ class WebWatcherConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(url.rstrip("/").lower())
             self._abort_if_unique_id_configured()
             try:
-                source, _count = await _validate(self.hass, url, pattern)
+                source, _count = await _validate(
+                    self.hass, url, pattern, bool(user_input.get(CONF_PRERELEASE))
+                )
             except ValueError:
                 errors[CONF_PATTERN] = "bad_pattern"
             except SourceError as err:
@@ -106,6 +117,7 @@ class WebWatcherConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_CATEGORY: user_input[CONF_CATEGORY],
                         CONF_INTERVAL: int(user_input.get(CONF_INTERVAL) or 0),
                         CONF_PATTERN: pattern,
+                        CONF_PRERELEASE: bool(user_input.get(CONF_PRERELEASE)),
                         CONF_SOURCE: source,
                     },
                 )
@@ -143,6 +155,7 @@ class WebWatcherOptionsFlow(OptionsFlow):
                         CONF_CATEGORY: user_input[CONF_CATEGORY],
                         CONF_INTERVAL: int(user_input.get(CONF_INTERVAL) or 0),
                         CONF_PATTERN: pattern,
+                        CONF_PRERELEASE: bool(user_input.get(CONF_PRERELEASE)),
                     }
                 )
         defaults = {
@@ -150,6 +163,7 @@ class WebWatcherOptionsFlow(OptionsFlow):
             CONF_CATEGORY: entry_option(entry, CONF_CATEGORY, "Sonstiges"),
             CONF_INTERVAL: entry_option(entry, CONF_INTERVAL, 0),
             CONF_PATTERN: entry_option(entry, CONF_PATTERN),
+            CONF_PRERELEASE: entry_option(entry, CONF_PRERELEASE, False),
         }
         return self.async_show_form(
             step_id="init", data_schema=_schema(defaults, with_url=False), errors=errors

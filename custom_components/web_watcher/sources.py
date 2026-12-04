@@ -129,7 +129,7 @@ async def _github_get(
 
 
 async def fetch_github(
-    session: aiohttp.ClientSession, url: str, state: FetchState
+    session: aiohttp.ClientSession, url: str, state: FetchState, prerelease: bool
 ) -> list[dict[str, Any]]:
     owner, repo = _github_repo(url)
     base = f"https://api.github.com/repos/{owner}/{repo}"
@@ -138,7 +138,7 @@ async def fetch_github(
         return state.items
     items: list[dict[str, Any]] = []
     for rel in data:
-        if rel.get("draft"):
+        if rel.get("draft") or (rel.get("prerelease") and not prerelease):
             continue
         published = rel.get("published_at") or rel.get("created_at")
         tag = rel.get("tag_name") or ""
@@ -156,7 +156,7 @@ async def fetch_github(
                 "date": published,
             }
         )
-    if not items:
+    if not data:
         # Projekte ohne Releases: Tags beobachten
         tags = await _github_get(session, f"{base}/tags?per_page=10", None) or []
         items = [
@@ -176,7 +176,9 @@ async def fetch_github(
 # ---------------------------------------------------------------- Gitea / Forgejo
 
 
-async def fetch_gitea(session: aiohttp.ClientSession, url: str) -> list[dict[str, Any]]:
+async def fetch_gitea(
+    session: aiohttp.ClientSession, url: str, prerelease: bool
+) -> list[dict[str, Any]]:
     p = urlparse(url)
     parts = [s for s in p.path.split("/") if s]
     if len(parts) < 2:
@@ -188,7 +190,7 @@ async def fetch_gitea(session: aiohttp.ClientSession, url: str) -> list[dict[str
         data = await resp.json(content_type=None)
     items = []
     for rel in data:
-        if rel.get("draft"):
+        if rel.get("draft") or (rel.get("prerelease") and not prerelease):
             continue
         published = rel.get("published_at") or rel.get("created_at")
         tag = rel.get("tag_name") or ""
@@ -385,12 +387,13 @@ async def fetch_items(
     url: str,
     pattern: str | None,
     state: FetchState,
+    prerelease: bool = False,
 ) -> list[dict[str, Any]]:
     try:
         if source == SOURCE_GITHUB:
-            return await fetch_github(session, url, state)
+            return await fetch_github(session, url, state, prerelease)
         if source == SOURCE_GITEA:
-            return await fetch_gitea(session, url)
+            return await fetch_gitea(session, url, prerelease)
         if source == SOURCE_WOO:
             return await fetch_woo(session, url)
         if source == SOURCE_TRIBE:
