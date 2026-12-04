@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "web_watcher"
-VERSION = "2026.12.3"
+VERSION = "2026.12.4"
 
 EVENT_CHANGE = "web_watcher_change"
 
@@ -55,3 +55,5 @@ CATEGORIES = {
 # Gemerkte Einträge pro Watch (älteste fallen raus)
 MAX_SEEN = 3000
 MAX_HISTORY = 10
+# Einträge einer Änderung, die gemeldet/angezeigt werden
+MAX_BATCH = 50

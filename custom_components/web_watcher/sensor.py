@@ -67,6 +67,7 @@ class WebWatcherSensor(CoordinatorEntity[WebWatcherCoordinator], SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         d = self._data
         last = (d.get("history") or [None])[0]
+        changed = dt_util.parse_datetime(d["last_change"]) if d.get("last_change") else None
         return {
             "kategorie": d.get("category"),
             "url": d.get("url"),
@@ -79,4 +80,6 @@ class WebWatcherSensor(CoordinatorEntity[WebWatcherCoordinator], SensorEntity):
             "eintraege": d.get("item_count", 0),
             "letzte_pruefung": d.get("last_check"),
             "fehler": d.get("error"),
+            # Zum Sortieren (neueste oben), 0 = noch keine Änderung
+            "sortierung": int(changed.timestamp()) if changed else 0,
         }
