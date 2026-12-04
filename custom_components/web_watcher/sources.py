@@ -48,6 +48,21 @@ HEADERS_JSON = {
 }
 
 
+# Ändert sich, was eine Quelle abruft (z. B. mehr Artikel), wird der Stand neu
+# angelegt, ohne die zusätzlich gefundenen Einträge als "neu" zu melden.
+SOURCE_SCHEMA = {SOURCE_WOO: "woo-100"}
+# Stand ohne gespeichertes Schema (vor 2026.12.7): Shops holten 40 Artikel
+LEGACY_SCHEMA = {SOURCE_WOO: "woo-40"}
+
+
+def source_schema(source: str) -> str:
+    return SOURCE_SCHEMA.get(source, "v1")
+
+
+def legacy_schema(source: str) -> str:
+    return LEGACY_SCHEMA.get(source, "v1")
+
+
 class SourceError(Exception):
     """Abruf oder Auswertung fehlgeschlagen."""
 
@@ -258,13 +273,45 @@ def _woo_price(prices: dict[str, Any] | None) -> str:
     return f"{text} {prices.get('currency_symbol') or '€'}"
 
 
-def _woo_short(name: str) -> str:
-    """'2027-01-09 Whisky & Wild – Dinner' -> '09.01.27 – Whisky & Wild – Dinner',
+WOO_STATUS = (
+    (re.compile(r"\s*[–-]\s*leider (bereits )?ausgebucht\s*!?\s*$", re.I), "ausgebucht"),
+    (re.compile(r"\s*[–-]\s*nur noch wenige Pl(ä|ae)tze frei\s*!?\s*$", re.I), "wenige Plätze"),
+    (re.compile(r"\s*[–-]\s*nur noch (\d+) Pl(ä|ae)tze frei\s*!?\s*$", re.I), None),
+)
+
+
+def _woo_short(name: str) -> tuple[str, str]:
+    """'2027-01-09 Whisky & Wild – Dinner – leider bereits ausgebucht !'
+    -> ('09.01.27 – Whisky & Wild – Dinner', 'ausgebucht');
     sonst nur der Hauptname ohne Zusätze."""
+    status = ""
+    for regex, label in WOO_STATUS:
+        m = regex.search(name)
+        if m:
+            status = label or f"noch {m[1]} Plätze"
+            name = name[: m.start()]
+            break
     m = re.match(r"^(\d{4})-(\d{2})-(\d{2})\s+(.*)$", name)
     if m:
-        return f"{m[3]}.{m[2]}.{m[1][2:]} – {m[4]}"
-    return _first_part(name)
+        return f"{m[3]}.{m[2]}.{m[1][2:]} – {m[4]}", status
+    return _first_part(name), status
+
+
+def _woo_item(prod: dict[str, Any], url: str) -> dict[str, Any]:
+    title = _clean(prod.get("name"))
+    short, status = _woo_short(title)
+    price = _woo_price(prod.get("prices"))
+    if price.startswith("0,00"):
+        price = ""
+    return {
+        "key": f"p{prod['id']}",
+        "title": title,
+        "short": short,
+        "url": prod.get("permalink") or url,
+        "info": " · ".join(p for p in (price, status) if p),
+        "in_stock": bool(prod.get("is_in_stock")),
+        "date": None,
+    }
 
 
 async def fetch_woo(session: aiohttp.ClientSession, url: str) -> list[dict[str, Any]]:
@@ -274,18 +321,7 @@ async def fetch_woo(session: aiohttp.ClientSession, url: str) -> list[dict[str, 
         data = await resp.json(content_type=None)
     if not isinstance(data, list):
         raise SourceError("Shop-API liefert keine Produktliste")
-    return [
-        {
-            "key": f"p{prod['id']}",
-            "title": _clean(prod.get("name")),
-            "short": _woo_short(_clean(prod.get("name"))),
-            "url": prod.get("permalink") or url,
-            "info": _woo_price(prod.get("prices")),
-            "in_stock": bool(prod.get("is_in_stock")),
-            "date": None,
-        }
-        for prod in data
-    ]
+    return [_woo_item(prod, url) for prod in data]
 
 
 # ---------------------------------------------------------------- The Events Calendar

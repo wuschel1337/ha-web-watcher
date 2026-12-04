@@ -7,7 +7,8 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, Event, HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -33,7 +34,7 @@ from .const import (
     SOURCE_GITHUB,
     SOURCE_PAGE,
 )
-from .sources import FetchState, SourceError, fetch_items
+from .sources import FetchState, SourceError, fetch_items, legacy_schema, source_schema
 
 _LOGGER = logging.getLogger(__name__)
 STORAGE_VERSION = 1
@@ -140,7 +141,21 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._error_logged = False
 
         previous = (self._stored.get("latest") or [{}])[0]
-        changes = self._compare(items)
+        schema = source_schema(entry.data[CONF_SOURCE])
+        stored_schema = self._stored.get("schema") or (
+            legacy_schema(entry.data[CONF_SOURCE]) if "seen" in self._stored else schema
+        )
+        if stored_schema != schema:
+            # Abrufumfang geändert: Stand neu anlegen, nichts melden,
+            # falsche "Neuheiten" aus dem Umstieg verwerfen.
+            _LOGGER.info("%s: Abrufumfang geändert, Stand wird neu angelegt", entry.title)
+            for key in ("last_batch", "last_batch_count", "history", "last_change"):
+                self._stored.pop(key, None)
+            self._compare(items)  # merkt alle Einträge vor, Ergebnis wird verworfen
+            changes = []
+        else:
+            changes = self._compare(items)
+        self._stored["schema"] = schema
         if changes and entry.data[CONF_SOURCE] in (SOURCE_GITHUB, SOURCE_GITEA):
             # "von -> auf": vorheriger neuester Eintrag
             old_short = previous.get("short") or previous.get("title")
@@ -162,8 +177,7 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._save()
 
         if changes:
-            self.hass.bus.async_fire(
-                EVENT_CHANGE,
+            self._fire(
                 {
                     **self._base,
                     "entry_id": entry.entry_id,
@@ -171,9 +185,21 @@ class WebWatcherCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "changes": [
                         {**_slim(c), "type": c["type"]} for c in changes[:MAX_BATCH]
                     ],
-                },
+                }
             )
         return self._snapshot()
+
+    def _fire(self, data: dict[str, Any]) -> None:
+        """Erst melden, wenn HA vollständig läuft – sonst verpassen Automationen
+        beim Hochfahren das Ereignis."""
+        if self.hass.state is CoreState.running:
+            self.hass.bus.async_fire(EVENT_CHANGE, data)
+            return
+
+        def _later(_event: Event) -> None:
+            self.hass.bus.async_fire(EVENT_CHANGE, data)
+
+        self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _later)
 
     def _compare(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Neue Einträge und 'wieder verfügbar' ermitteln."""

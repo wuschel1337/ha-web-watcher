@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.7
+- Fehlerbehebung: Ändert sich der Abrufumfang (z. B. 40 → 100 Shop-Artikel), wird der Stand neu angelegt statt die zusätzlich gefundenen Einträge als „neu“ zu melden. Falsche Einträge aus 2026.12.6 werden dabei verworfen.
+- Fehlerbehebung: Änderungen, die beim Hochfahren erkannt werden, werden erst gemeldet, wenn Home Assistant vollständig läuft (vorher konnten Automationen sie verpassen).
+- Shops: „leider ausgebucht“ / „nur noch wenige Plätze frei“ / „nur noch N Plätze frei“ wandern aus dem Namen in den Zusatz; Preis 0,00 € wird ausgeblendet.
+
 ## 2026.12.6
 - Shops: bis zu 100 Artikel je Abruf (vorher 40) – große Kategorien werden vollständig erfasst.
 
